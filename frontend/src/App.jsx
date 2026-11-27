@@ -4,8 +4,10 @@ import DegradationForecast from "./pages/DegradationForecast";
 import AnomalyDetection from "./pages/AnomalyDetection";
 import FaultDiagnosis from "./pages/FaultDiagnosis";
 import MaintenanceAlerts from "./pages/MaintenanceAlerts";
-import Explainability from "./pages/Explainability";
 import AboutModels from "./pages/AboutModels";
+import RecentActivity from "./RecentActivity";
+import { trackActivity } from "./activityTracker";
+
 import {
   Activity,
   LayoutDashboard,
@@ -59,7 +61,6 @@ const navigation = [
   {
     heading: "INTELLIGENCE",
     items: [
-      { name: "Explainability", icon: BrainCircuit },
       { name: "Maintenance & Alerts", icon: Bell },
     ],
   },
@@ -122,9 +123,16 @@ export default function App() {
   }
 
   function navigate(page) {
-    setActivePage(page);
-    setSidebarOpen(false);
+  setActivePage(page);
+  setSidebarOpen(false);
+
+  if (page !== "Dashboard") {
+    trackActivity({
+      module: page,
+      details: "Opened module",
+    });
   }
+}
 
   return (
     <div className="app-shell">
@@ -299,7 +307,7 @@ export default function App() {
                   MACHINE HEALTH OVERVIEW
                 </p>
 
-                <h1>Good to see you.</h1>
+                <h1>Equipment Performance & Health.</h1>
 
                 <p className="welcome-description">
                   Here's what's happening across your predictive
@@ -308,11 +316,7 @@ export default function App() {
 
               </div>
 
-              <div className="date-selector">
-                <Clock3 size={15} />
-                Historical dataset analysis
-                <ChevronDown size={14} />
-              </div>
+              <RecentActivity onNavigate={navigate} />
 
             </div>
 
@@ -465,72 +469,103 @@ export default function App() {
 
               {/* BACKEND DATASET INFORMATION */}
 
-              <div className="dashboard-panel sensor-panel">
+              {/* PROJECT DATASET INFORMATION */}
 
-                <div className="panel-header">
+<div className="dashboard-panel sensor-panel">
 
-                  <div>
-                    <h3>Backend dataset information</h3>
-                    <p>Retrieved from your RUL API</p>
-                  </div>
+  <div className="panel-header">
+    <div>
+      <h3>Project Dataset Inventory</h3>
+      <p>Data sources across PrognosML modules</p>
+    </div>
+    <Database size={17} />
+  </div>
 
-                  <Database size={17} />
+  <div className="dataset-results">
 
-                </div>
+    {/* NASA C-MAPSS */}
 
-                <div className="dataset-results">
+    <div className="dataset-group">
 
-                  {apiStatus === "checking" && (
-                    <p>Loading datasets...</p>
-                  )}
+      <div className="dataset-group-heading">
+        <strong>NASA C-MAPSS</strong>
+        <span>RUL & Failure Risk</span>
+      </div>
 
-                  {apiStatus === "error" && (
+      {apiStatus === "checking" && (
+        <p>Loading C-MAPSS datasets...</p>
+      )}
 
-                    <div className="api-error">
+      {apiStatus === "error" && (
+        <p className="api-error">{apiError}</p>
+      )}
 
-                      <strong>Backend unavailable</strong>
+      {apiStatus === "connected" && datasets.map((dataset, index) => {
 
-                      <p>{apiError}</p>
+        const name = typeof dataset === "string"
+          ? dataset
+          : dataset.name || dataset.dataset;
 
-                      <button onClick={loadDashboardData}>
-                        Retry connection
-                      </button>
+        return (
+          <div className="dataset-row" key={name || index}>
+            <span className="dataset-number">
+              {String(index + 1).padStart(2, "0")}
+            </span>
+            <strong>{name}</strong>
+            <CircleCheck size={16} />
+          </div>
+        );
+      })}
 
-                    </div>
+    </div>
 
-                  )}
+    {/* IMS BEARING DATA */}
 
-                  {apiStatus === "connected" && datasets.length === 0 && (
-                    <p>No datasets were returned.</p>
-                  )}
+    <div className="dataset-group">
 
-                  {apiStatus === "connected" && datasets.map((dataset, index) => {
+      <div className="dataset-group-heading">
+        <strong>IMS BEARING DATA</strong>
+        <span>Degradation & Anomaly Detection</span>
+      </div>
 
-                    const name = typeof dataset === "string"
-                      ? dataset
-                      : dataset.name ||
-                        dataset.dataset ||
-                        JSON.stringify(dataset);
+      {["1st_test", "2nd_test", "3rd_test"].map((name, index) => (
 
-                    return (
-                      <div className="dataset-row" key={index}>
+        <div className="dataset-row" key={name}>
+          <span className="dataset-number">
+            {String(index + 1).padStart(2, "0")}
+          </span>
+          <strong>{name}</strong>
+          <CircleCheck size={16} />
+        </div>
 
-                        <span className="dataset-number">
-                          0{index + 1}
-                        </span>
+      ))}
 
-                        <strong>{name}</strong>
+    </div>
 
-                        <CircleCheck size={16} />
+    {/* CWRU BEARING DATA */}
 
-                      </div>
-                    );
+    <div className="dataset-group">
 
-                  })}
+      <div className="dataset-group-heading">
+        <strong>CWRU BEARING DATA</strong>
+        <span>Fault Diagnosis · XGBoost</span>
+      </div>
 
-                </div>
+      <div className="dataset-row">
+        <span className="dataset-number">01</span>
+        <strong>Bearing vibration signals</strong>
+        <CircleCheck size={16} />
+      </div>
 
-              </div>
+      <p className="dataset-description">
+        Classification: Normal, Ball, Inner Race and Outer Race.
+      </p>
+
+    </div>
+
+  </div>
+
+</div>
 
             </section>
 
@@ -714,9 +749,6 @@ if (page === "Fault Diagnosis") {
 }
 if (page === "Maintenance & Alerts") {
   return <MaintenanceAlerts />;
-}
-if (page === "Explainability") {
-  return <Explainability />;
 }
 if (page === "About & Models") {
   return <AboutModels />;

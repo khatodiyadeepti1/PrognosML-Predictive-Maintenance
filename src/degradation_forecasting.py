@@ -1,455 +1,345 @@
-import pandas as pd
-import numpy as np
-import matplotlib.pyplot as plt
-import joblib
-
 from pathlib import Path
+import json
+import warnings
+
+import joblib
+import numpy as np
+import pandas as pd
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from sklearn.linear_model import LinearRegression
+
+warnings.filterwarnings("ignore", category=RuntimeWarning)
+
+# ---------------- PATHS / SETTINGS ----------------
+ROOT = Path(__file__).resolve().parent.parent
+FEATURE_DIR = ROOT / "data" / "processed" / "feature_engineered"
+CMAPSS_DIR = FEATURE_DIR / "C-MAPSS"
+IMS_DIR = FEATURE_DIR / "IMS_Bearing"
+CWRU_DIR = FEATURE_DIR / "CWRU"
+OUTPUT_DIR = ROOT / "models" / "unified_degradation"
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+HORIZON = 20
+MIN_POINTS = 8
+BASELINE_FRACTION = 0.20
+CMAPSS_DATASETS = ["FD001", "FD002", "FD003", "FD004"]
+IMS_DATASETS = ["1st_test", "2nd_test", "3rd_test"]
 
 
-# ==========================================
-# 1. PROJECT PATHS AND SETTINGS
-# ==========================================
-
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-
-DATA_DIR = (
-    PROJECT_ROOT / "data" / "processed"
-    / "feature_engineered" / "IMS_Bearing"
-)
-
-MODEL_DIR = PROJECT_ROOT / "models"
-MODEL_DIR.mkdir(parents=True, exist_ok=True)
-
-DATASETS = ["1st_test", "2nd_test", "3rd_test"]
-
-FORECAST_HORIZON = 20
-
-NEAR_ZERO_THRESHOLD = 0.005
-
-CURRENT_ROLLING_WINDOW = 5
-MOVING_AVERAGE_WINDOW = 5
-
-# Selected based on previous model comparison
-SELECTED_METHODS = {
-    "1st_test": "moving_average",
-    "2nd_test": "persistence",
-    "3rd_test": "moving_average"
-}
+def slug(value):
+    return "".join(c if c.isalnum() or c in "-_" else "_" for c in str(value))
 
 
-# ==========================================
-# 2. PROCESS DATASET
-# ==========================================
+def forecast(values):
+    """Exploratory short-horizon linear trend; not a failure-time model."""
+    values = pd.to_numeric(pd.Series(values), errors="coerce")
+    values = values.replace([np.inf, -np.inf], np.nan).dropna().to_numpy(float)
+    if len(values) < MIN_POINTS:
+        return None, "insufficient_sequential_points"
+    recent = values[-min(30, len(values)):]
+    x = np.arange(len(recent)).reshape(-1, 1)
+    model = LinearRegression().fit(x, recent)
+    future_x = np.arange(len(recent), len(recent) + HORIZON).reshape(-1, 1)
+    return np.maximum(model.predict(future_x), 0), "linear_trend_recent_30"
 
-def process_dataset(dataset_name):
 
-    print("\n" + "=" * 60)
-    print(f"PROCESSING IMS {dataset_name.upper()}")
-    print("=" * 60)
-
-    # ==========================================
-    # 3. LOAD DATASET
-    # ==========================================
-
-    files = list(
-        DATA_DIR.glob(
-            f"*{dataset_name}*engineered*.csv"
-        )
-    )
-
-    if not files:
-        print("Dataset not found:", dataset_name)
-        return
-
-    df = pd.read_csv(files[0])
-
-    print("Dataset:", files[0].name)
-    print("Shape:", df.shape)
-
-    # ==========================================
-    # 4. CHECK REQUIRED COLUMNS
-    # ==========================================
-
-    required_columns = [
-        "recording",
-        "channel",
-        "rms"
-    ]
-
-    for col in required_columns:
-
-        if col not in df.columns:
-            raise ValueError(
-                f"Required column missing: {col}"
-            )
-
-    # ==========================================
-    # 5. PREPARE DEGRADATION SIGNAL
-    # ==========================================
-
-    trend_data = (
-        df.groupby(
-            ["recording", "channel"],
-            as_index=False
-        )["rms"].median()
-    )
-
-    selected_channel = sorted(
-        trend_data["channel"].unique()
-    )[0]
-
-    channel_data = trend_data[
-        trend_data["channel"] == selected_channel
-    ].copy()
-
-    channel_data = channel_data.sort_values(
-        "recording"
-    ).reset_index(drop=True)
-
-    if len(channel_data) < MOVING_AVERAGE_WINDOW:
-        raise ValueError(
-            "Insufficient recordings for forecasting."
-        )
-
-    channel_data["time_index"] = np.arange(
-        len(channel_data)
-    )
-
-    # ==========================================
-    # 6. IDENTIFY SUSPICIOUS READINGS
-    # ==========================================
-
-    channel_data["potential_anomaly"] = (
-        channel_data["rms"] < NEAR_ZERO_THRESHOLD
-    )
-
-    suspicious_count = int(
-        channel_data["potential_anomaly"].sum()
-    )
-
-    print(
-        "Potential anomaly readings:",
-        suspicious_count
-    )
-
-    print(
-        "Total retained recordings:",
-        len(channel_data)
-    )
-
-    # All recordings are retained.
-
-    # ==========================================
-    # 7. BASELINE AND THRESHOLDS
-    # ==========================================
-
-    baseline_count = max(
-        1,
-        int(len(channel_data) * 0.10)
-    )
-
-    baseline = channel_data["rms"].iloc[
-        :baseline_count
-    ].median()
-
-    if not np.isfinite(baseline) or baseline <= 0:
-        raise ValueError("Invalid RMS baseline.")
-
-    warning_threshold = baseline * 1.5
-    critical_threshold = baseline * 2.0
-
-    print("\nBASELINE AND THRESHOLDS")
-
-    print(
-        "Baseline RMS:",
-        round(float(baseline), 5)
-    )
-
-    print(
-        "Warning threshold:",
-        round(float(warning_threshold), 5)
-    )
-
-    print(
-        "Critical threshold:",
-        round(float(critical_threshold), 5)
-    )
-
-    # ==========================================
-    # 8. CALCULATE SMOOTHED CURRENT RMS
-    # ==========================================
-
-    channel_data["current_rms_smoothed"] = (
-        channel_data["rms"]
-        .rolling(
-            window=CURRENT_ROLLING_WINDOW,
-            min_periods=1
-        )
-        .median()
-    )
-
-    current_rms = float(
-        channel_data[
-            "current_rms_smoothed"
-        ].iloc[-1]
-    )
-
-    print(
-        "\nSmoothed current RMS:",
-        round(current_rms, 5)
-    )
-
-    # ==========================================
-    # 9. SELECT FORECASTING METHOD
-    # ==========================================
-
-    selected_method = SELECTED_METHODS[
-        dataset_name
-    ]
-
-    historical_values = channel_data[
-        "rms"
-    ].to_numpy()
-
-    if selected_method == "moving_average":
-
-        recent_average = np.mean(
-            historical_values[
-                -MOVING_AVERAGE_WINDOW:
-            ]
-        )
-
-        future_predictions = np.full(
-            FORECAST_HORIZON,
-            recent_average
-        )
-
-    elif selected_method == "persistence":
-
-        # Use smoothed RMS rather than the
-        # potentially suspicious final raw reading.
-
-        future_predictions = np.full(
-            FORECAST_HORIZON,
-            current_rms
-        )
-
+def condition_from_baseline(current, baseline):
+    if not np.isfinite(current) or not np.isfinite(baseline) or baseline <= 0:
+        return "Unknown", None, None
+    warning = float(baseline * 1.5)
+    critical = float(baseline * 2.0)
+    if current >= critical:
+        condition = "Critical"
+    elif current >= warning:
+        condition = "Warning"
     else:
+        condition = "Normal"
+    return condition, warning, critical
 
-        raise ValueError(
-            f"Unknown forecasting method: {selected_method}"
-        )
 
-    future_predictions = np.maximum(
-        future_predictions,
-        0
+def export_result(source, dataset, item, indicator_name, values, baseline,
+                  predictions, method, extra=None):
+    values = np.asarray(values, dtype=float)
+    values = values[np.isfinite(values)]
+    current = float(values[-1]) if len(values) else None
+    baseline = float(baseline) if np.isfinite(baseline) else None
+    condition, warning, critical = condition_from_baseline(
+        current if current is not None else np.nan,
+        baseline if baseline is not None else np.nan
     )
 
-    print("\nSELECTED FORECASTING MODEL")
-    print("Method:", selected_method)
-
-    # ==========================================
-    # 10. FUTURE DEGRADATION FORECAST
-    # ==========================================
-
-    future_indices = np.arange(
-        len(channel_data),
-        len(channel_data) + FORECAST_HORIZON
-    )
-
-    forecast_df = pd.DataFrame({
-
-        "future_recording_index":
-            future_indices,
-
-        "predicted_rms":
-            future_predictions
-
+    history = pd.DataFrame({
+        "time_index": np.arange(len(values)),
+        "indicator": values
     })
 
-    forecast_df["condition"] = np.select(
-
-        [
-            forecast_df["predicted_rms"]
-            >= critical_threshold,
-
-            forecast_df["predicted_rms"]
-            >= warning_threshold
-        ],
-
-        [
-            "Critical",
-            "Warning"
-        ],
-
-        default="Normal"
-    )
-
-    print("\nFUTURE DEGRADATION FORECAST")
-
-    print(
-        forecast_df.head(10).to_string(
-            index=False
-        )
-    )
-
-    # ==========================================
-    # 11. CURRENT MACHINE CONDITION
-    # ==========================================
-
-    if current_rms >= critical_threshold:
-
-        current_condition = "Critical"
-
-    elif current_rms >= warning_threshold:
-
-        current_condition = "Warning"
-
+    if predictions is None:
+        future = pd.DataFrame(columns=["time_index", "predicted_indicator"])
+        forecast_values = []
+        forecast_method = "none"
+        forecast_status = "Not generated: insufficient sequential observations."
     else:
+        future = pd.DataFrame({
+            "time_index": np.arange(len(values), len(values) + len(predictions)),
+            "predicted_indicator": predictions
+        })
+        forecast_values = [float(x) for x in predictions]
+        forecast_method = method
+        forecast_status = "Exploratory short-horizon trend estimate."
 
-        current_condition = "Normal"
-
-    print("\nCURRENT MACHINE CONDITION")
-
-    print(
-        "Latest observed RMS:",
-        round(
-            float(channel_data["rms"].iloc[-1]),
-            5
+    result = {
+        "source": source,
+        "dataset": dataset,
+        "item": str(item),
+        "indicator_name": indicator_name,
+        "current_value": current,
+        "baseline": baseline,
+        "warning_threshold": warning,
+        "critical_threshold": critical,
+        "current_condition": condition,
+        "forecast_horizon": len(forecast_values),
+        "forecast_method": forecast_method,
+        "forecast_status": forecast_status,
+        "forecast_values": forecast_values,
+        "interpretation": (
+            "Warning and critical values are heuristic baseline multipliers "
+            "(1.5x and 2.0x), not validated engineering failure limits."
         )
-    )
+    }
+    if extra:
+        result.update(extra)
 
-    print(
-        "Smoothed current RMS:",
-        round(current_rms, 5)
-    )
+    name = slug(f"{source}_{dataset}_{item}")
+    history_path = OUTPUT_DIR / f"{name}_history.csv"
+    forecast_path = OUTPUT_DIR / f"{name}_forecast.csv"
+    plot_path = OUTPUT_DIR / f"{name}_trend.png"
+    json_path = OUTPUT_DIR / f"{name}_result.json"
 
-    print("Condition:", current_condition)
+    history.to_csv(history_path, index=False)
+    if not future.empty:
+        future.to_csv(forecast_path, index=False)
 
-    # ==========================================
-    # 12. VISUALIZATION
-    # ==========================================
+    with open(json_path, "w", encoding="utf-8") as f:
+        json.dump(result, f, indent=2, allow_nan=False)
 
-    plt.figure(figsize=(13, 7))
-
-    plt.plot(
-        channel_data["time_index"],
-        channel_data["rms"],
-        label="Observed RMS",
-        alpha=0.6
-    )
-
-    plt.plot(
-        future_indices,
-        future_predictions,
-        linestyle="--",
-        label=f"Future forecast ({selected_method})"
-    )
-
-    plt.axhline(
-        baseline,
-        linestyle=":",
-        label="Baseline RMS"
-    )
-
-    plt.axhline(
-        warning_threshold,
-        linestyle=":",
-        label="Warning threshold"
-    )
-
-    plt.axhline(
-        critical_threshold,
-        linestyle=":",
-        label="Critical threshold"
-    )
-
-    plt.xlabel("Recording Index")
-    plt.ylabel("Vibration RMS")
-
-    plt.title(
-        f"IMS {dataset_name} - Degradation Forecast"
-    )
-
+    plt.figure(figsize=(12, 6))
+    plt.plot(history["time_index"], history["indicator"], label="Observed")
+    if not future.empty:
+        plt.plot(future["time_index"], future["predicted_indicator"],
+                 "--", label=f"Forecast ({forecast_method})")
+    if baseline is not None:
+        plt.axhline(baseline, linestyle=":", label="Baseline")
+    if warning is not None:
+        plt.axhline(warning, linestyle=":", label="Warning screening level")
+        plt.axhline(critical, linestyle=":", label="Critical screening level")
+    plt.title(f"{source} | {dataset} | {item}")
+    plt.xlabel("Sequential observation index")
+    plt.ylabel(indicator_name)
+    plt.grid(alpha=0.25)
     plt.legend()
-    plt.grid(alpha=0.3)
     plt.tight_layout()
-
-    graph_path = (
-        MODEL_DIR /
-        f"degradation_forecast_{dataset_name}.png"
-    )
-
-    plt.savefig(
-        graph_path,
-        dpi=300
-    )
-
-    plt.show()
+    plt.savefig(plot_path, dpi=180)
     plt.close()
 
-    # ==========================================
-    # 13. SAVE FORECAST
-    # ==========================================
+    print(f"{source} {dataset} {item}: current={current}, condition={condition}, "
+          f"forecast_points={len(forecast_values)}")
+    print(f"  Saved: {json_path.name}")
+    return result
 
-    forecast_path = (
-        MODEL_DIR /
-        f"degradation_forecast_{dataset_name}.csv"
+
+# ---------------- NASA C-MAPSS ----------------
+def process_cmapss():
+    print("\\n========== NASA C-MAPSS ==========")
+    for fd in CMAPSS_DATASETS:
+        path = CMAPSS_DIR / f"test_{fd}_engineered.csv"
+        if not path.exists():
+            print(f"Skipping {fd}: not found: {path}")
+            continue
+
+        df = pd.read_csv(path)
+        if not {"unit_id", "cycle"}.issubset(df.columns):
+            print(f"Skipping {fd}: unit_id/cycle columns missing.")
+            continue
+
+        # Keep only original sensor_N columns, not lag/rolling derivatives.
+        sensors = [
+            c for c in df.columns
+            if c.startswith("sensor_") and c.removeprefix("sensor_").isdigit()
+        ]
+        if not sensors:
+            print(f"Skipping {fd}: original sensor columns not found.")
+            continue
+
+        df = df.sort_values(["unit_id", "cycle"])
+        count = 0
+        for unit, engine in df.groupby("unit_id", sort=True):
+            engine = engine.sort_values("cycle").reset_index(drop=True)
+            usable = [
+                c for c in sensors
+                if pd.to_numeric(engine[c], errors="coerce").notna().sum() >= MIN_POINTS
+            ]
+            if not usable:
+                continue
+
+            base_n = max(3, int(np.ceil(len(engine) * BASELINE_FRACTION)))
+            baseline_block = engine.loc[:base_n - 1, usable].apply(
+                pd.to_numeric, errors="coerce"
+            )
+            means = baseline_block.mean()
+            scales = baseline_block.std()
+            full_scales = engine[usable].apply(pd.to_numeric, errors="coerce").std()
+            scales = scales.where(scales > 0, full_scales).fillna(1.0).replace(0, 1.0)
+
+            sensor_values = engine[usable].apply(pd.to_numeric, errors="coerce")
+            # Composite indicator: mean absolute standardized change from
+            # the engine's initial operating baseline.
+            indicator = (
+                sensor_values.subtract(means).divide(scales).abs().mean(axis=1)
+                .replace([np.inf, -np.inf], np.nan)
+                .interpolate(limit_direction="both").fillna(0).to_numpy()
+            )
+            baseline = float(np.median(indicator[:base_n]))
+            predictions, method = forecast(indicator)
+
+            export_result(
+                "C-MAPSS", fd, f"engine_{unit}",
+                "mean_absolute_standardized_sensor_change",
+                indicator, max(baseline, 1e-9), predictions, method,
+                extra={
+                    "engine_id": int(unit),
+                    "sensor_count": len(usable),
+                    "cycle_start": int(engine["cycle"].min()),
+                    "cycle_end": int(engine["cycle"].max()),
+                    "rul_used_for_indicator": False,
+                    "caveat": "Trend is a sensor-change indicator, not a direct RUL prediction."
+                }
+            )
+            count += 1
+        print(f"{fd}: processed {count} engine trajectories.")
+
+
+# ---------------- IMS BEARING ----------------
+def process_ims():
+    print("\\n========== IMS BEARING ==========")
+    for dataset in IMS_DATASETS:
+        candidates = list(IMS_DIR.glob(f"*{dataset}*engineered*.csv"))
+        if not candidates:
+            print(f"Skipping IMS {dataset}: engineered CSV not found.")
+            continue
+
+        df = pd.read_csv(candidates[0])
+        required = {"recording", "channel", "rms"}
+        if not required.issubset(df.columns):
+            print(f"Skipping IMS {dataset}: missing columns {required - set(df.columns)}")
+            continue
+
+        trend = df.groupby(["recording", "channel"], as_index=False)["rms"].median()
+        channels = sorted(trend["channel"].dropna().unique())
+        if not channels:
+            print(f"Skipping IMS {dataset}: no channels.")
+            continue
+
+        # Retain existing behaviour: analyse the first available channel.
+        channel = channels[0]
+        series = trend[trend["channel"] == channel].sort_values("recording")
+        values = pd.to_numeric(series["rms"], errors="coerce").dropna().to_numpy()
+        if len(values) < 3:
+            print(f"Skipping IMS {dataset}: too few recordings.")
+            continue
+
+        base_n = max(3, int(np.ceil(len(values) * BASELINE_FRACTION)))
+        baseline = float(np.median(values[:base_n]))
+        predictions, method = forecast(values)
+
+        export_result(
+            "IMS", dataset, f"channel_{channel}", "vibration_rms",
+            values, baseline, predictions, method,
+            extra={
+                "selected_channel": str(channel),
+                "recording_count": int(len(values)),
+                "source_file": candidates[0].name
+            }
+        )
+
+
+# ---------------- CWRU BEARING ----------------
+def process_cwru():
+    print("\\n========== CWRU BEARING ==========")
+    path = CWRU_DIR / "CWRU_engineered.csv"
+    if not path.exists():
+        print(f"Skipping CWRU: not found: {path}")
+        return
+
+    df = pd.read_csv(path)
+    if "rms" not in df.columns:
+        print("Skipping CWRU: rms feature missing.")
+        return
+
+    # Do not combine separate recordings. Use file/recording identity.
+    id_col = next(
+        (c for c in ["filename", "source_file", "source_file_id", "recording"]
+         if c in df.columns),
+        None
     )
+    if id_col is None:
+        print("CWRU: no recording identifier; cannot create per-recording time series.")
+        print("Available columns:", df.columns.tolist())
+        return
 
-    forecast_df.to_csv(
-        forecast_path,
-        index=False
-    )
+    group_cols = [id_col]
+    if "channel" in df.columns:
+        group_cols.append("channel")
+    sort_cols = group_cols + (["window"] if "window" in df.columns else [])
+    df = df.sort_values(sort_cols)
 
-    # ==========================================
-    # 14. SAVE MODEL CONFIGURATION
-    # ==========================================
+    processed = 0
+    for keys, group in df.groupby(group_cols, sort=True, dropna=False):
+        if not isinstance(keys, tuple):
+            keys = (keys,)
+        group = group.reset_index(drop=True)
+        values = pd.to_numeric(group["rms"], errors="coerce").dropna().to_numpy()
+        if len(values) < 3:
+            continue
 
-    model_path = (
-        MODEL_DIR /
-        f"degradation_model_{dataset_name}.pkl"
-    )
+        base_n = max(3, int(np.ceil(len(values) * BASELINE_FRACTION)))
+        baseline = float(np.median(values[:base_n]))
+        predictions, method = forecast(values)
+        label = str(group["label"].iloc[0]) if "label" in group.columns else "Unknown"
+        item = "_".join(str(v) for v in keys)
 
-    joblib.dump(
-        {
-            "method": selected_method,
-            "selected_channel": selected_channel,
-            "baseline_rms": baseline,
-            "warning_threshold": warning_threshold,
-            "critical_threshold": critical_threshold,
-            "forecast_horizon": FORECAST_HORIZON,
-            "moving_average_window": MOVING_AVERAGE_WINDOW,
-            "current_rolling_window": CURRENT_ROLLING_WINDOW,
-            "current_rms": current_rms,
-            "current_condition": current_condition
-        },
-        model_path
-    )
-
-    # ==========================================
-    # 15. SUMMARY
-    # ==========================================
-
-    print("\nSAVED FILES")
-
-    print("Graph:", graph_path.name)
-    print("Forecast:", forecast_path.name)
-    print("Model configuration:", model_path.name)
-
-    print(f"\nIMS {dataset_name} COMPLETED!")
+        export_result(
+            "CWRU", "CWRU_engineered", item, "window_vibration_rms",
+            values, baseline, predictions, method,
+            extra={
+                "recording_id": item,
+                "fault_label": label,
+                "window_count": int(len(values)),
+                "caveat": (
+                    "CWRU is primarily labelled fault-diagnosis data, not a continuous "
+                    "run-to-failure timeline. Any within-recording trend is exploratory "
+                    "and is not a time-to-failure prediction."
+                )
+            }
+        )
+        processed += 1
+    print(f"CWRU: processed {processed} recording/channel sequences.")
 
 
-# ==========================================
-# 16. RUN ALL DATASETS
-# ==========================================
+# ---------------- RUN ALL DATA SOURCES ----------------
+def main():
+    print("=" * 70)
+    print("PROGNOSML - UNIFIED DEGRADATION / CONDITION ANALYSIS")
+    print("=" * 70)
+    process_cmapss()
+    process_ims()
+    process_cwru()
+    print("\\nProcessing completed.")
+    print("Output directory:", OUTPUT_DIR)
+    print("Outputs: JSON result, historical CSV, optional forecast CSV and PNG.")
+    print("NOTE: FastAPI/frontend must read these JSON results to display them.")
+
 
 if __name__ == "__main__":
-
-    for dataset in DATASETS:
-
-        process_dataset(dataset)
-
-    print("\n" + "=" * 60)
-    print("ALL IMS DEGRADATION FORECASTS COMPLETED!")
-    print("=" * 60)
+    main()

@@ -1,0 +1,509 @@
+.about-models-page {
+  padding: 24px;
+  background: #f4f7fc;
+  color: #172b4d;
+  min-height: 100%;
+}
+
+.about-page-header {
+  margin-bottom: 22px;
+}
+
+.about-eyebrow {
+  display: block;
+  color: #8396b2;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  margin-bottom: 10px;
+}
+
+.about-page-header h1 {
+  font-size: 27px;
+  margin: 0 0 9px;
+  color: #172b4d;
+}
+
+.about-page-header p {
+  font-size: 12px;
+  color: #8191a9;
+  line-height: 1.7;
+  max-width: 900px;
+}
+
+.about-overview-card,
+.about-dataset-card,
+.about-tech-card,
+.about-architecture-card,
+.about-limitations-card {
+  background: white;
+  border: 1px solid #e5ebf3;
+  border-radius: 10px;
+  padding: 20px;
+}
+
+.about-overview-card {
+  margin-bottom: 28px;
+}
+
+.about-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #6487b4;
+}
+
+.about-card-heading h3 {
+  font-size: 14px;
+  margin: 0 0 5px;
+  color: #314b6c;
+}
+
+.about-card-heading p {
+  color: #92a0b4;
+  font-size: 10px;
+  margin: 0;
+}
+
+.about-overview-content {
+  padding: 20px 0;
+}
+
+.about-overview-content h4 {
+  font-size: 13px;
+  margin-bottom: 9px;
+}
+
+.about-overview-content p {
+  font-size: 12px;
+  line-height: 1.8;
+  color: #667b98;
+  margin: 5px 0;
+}
+
+.about-overview-meta {
+  border-top: 1px solid #edf0f5;
+  padding-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 15px;
+}
+
+.about-overview-meta div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.about-overview-meta span,
+.about-model-details span {
+  color: #91a0b5;
+  font-size: 9px;
+}
+
+.about-overview-meta strong {
+  font-size: 10px;
+  color: #405a7a;
+}
+
+.about-section {
+  margin-bottom: 28px;
+}
+
+.about-section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.about-section-heading h2 {
+  font-size: 19px;
+  margin: 0 0 6px;
+}
+
+.about-section-heading p {
+  color: #8191a9;
+  font-size: 11px;
+  margin: 0;
+}
+
+.about-section-icon {
+  color: #6194d0;
+}
+
+.about-model-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.about-model-card {
+  background: white;
+  border: 1px solid #e5ebf3;
+  border-radius: 10px;
+  padding: 18px;
+  transition: box-shadow 0.2s, transform 0.2s;
+}
+
+.about-model-card:hover {
+  box-shadow: 0 5px 18px rgba(30, 55, 90, 0.06);
+  transform: translateY(-2px);
+}
+
+.about-icon-box {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 14px;
+}
+
+.about-icon-box.blue {
+  background: #edf3ff;
+  color: #608bd0;
+}
+
+.about-icon-box.purple {
+  background: #f0edff;
+  color: #8174c9;
+}
+
+.about-icon-box.green {
+  background: #eaf8f0;
+  color: #36986c;
+}
+
+.about-icon-box.orange {
+  background: #fff2e9;
+  color: #df8955;
+}
+
+.about-model-number {
+  color: #8c9db6;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  margin-bottom: 9px;
+}
+
+.about-model-card h3 {
+  font-size: 13px;
+  margin: 0 0 8px;
+}
+
+.about-model-description {
+  color: #8291a8;
+  font-size: 11px;
+  line-height: 1.7;
+  min-height: 38px;
+  margin-bottom: 12px;
+}
+
+.about-model-type {
+  display: inline-block;
+  font-size: 9px;
+  color: #587fae;
+  background: #eef4fb;
+  border-radius: 20px;
+  padding: 5px 9px;
+  margin-bottom: 14px;
+}
+
+.about-model-details {
+  border-top: 1px solid #edf0f5;
+  padding-top: 12px;
+}
+
+.about-model-details div {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 7px 0;
+}
+
+.about-model-details strong {
+  color: #354e6d;
+  font-size: 10px;
+  text-align: right;
+}
+
+.about-dataset-card {
+  padding: 8px 18px;
+}
+
+.about-dataset-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+  padding: 16px 0;
+}
+
+.about-dataset-row + .about-dataset-row {
+  border-top: 1px solid #edf0f5;
+}
+
+.about-dataset-row .about-icon-box {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.about-dataset-info h4 {
+  font-size: 12px;
+  margin: 0 0 4px;
+}
+
+.about-dataset-info span {
+  font-size: 10px;
+  color: #8191a9;
+}
+
+.about-dataset-info p {
+  color: #74869e;
+  font-size: 11px;
+  line-height: 1.6;
+  margin: 7px 0;
+}
+
+.about-dataset-info small {
+  font-size: 10px;
+  color: #617b9b;
+}
+
+.about-tech-card {
+  padding: 20px;
+}
+
+.about-tech-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 17px 25px;
+}
+
+.about-tech-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.about-tech-item .about-icon-box {
+  flex-shrink: 0;
+  margin: 0;
+  width: 34px;
+  height: 34px;
+}
+
+.about-tech-item h4 {
+  font-size: 11px;
+  margin: 0 0 4px;
+}
+
+.about-tech-item p {
+  font-size: 10px;
+  color: #8493a9;
+  margin: 0;
+}
+
+.about-architecture-card {
+  padding: 25px 18px;
+}
+
+.about-architecture-flow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.about-architecture-step {
+  width: min(100%, 390px);
+  text-align: center;
+  padding: 18px;
+  background: #f7f9fd;
+  border: 1px solid #e5ebf4;
+  border-radius: 10px;
+}
+
+.about-architecture-icon {
+  color: #6795ce;
+  margin-bottom: 8px;
+}
+
+.about-architecture-step > span {
+  display: block;
+  color: #8c9db6;
+  font-size: 8px;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+
+.about-architecture-step h4 {
+  font-size: 12px;
+  margin: 0 0 6px;
+}
+
+.about-architecture-step p {
+  color: #8291a8;
+  font-size: 10px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.about-architecture-arrow {
+  color: #e49b7e;
+  font-size: 22px;
+  padding: 5px 0;
+}
+
+.about-module-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.about-module-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 15px;
+  border: 1px solid #e7edf5;
+  border-radius: 9px;
+  background: white;
+}
+
+.about-module-item svg {
+  color: #6597d2;
+  flex-shrink: 0;
+}
+
+.about-module-item h4 {
+  font-size: 11px;
+  margin: 0 0 5px;
+}
+
+.about-module-item p {
+  color: #8291a8;
+  font-size: 10px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.about-process-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.about-process-grid > div {
+  padding: 17px;
+  background: white;
+  border: 1px solid #e6ecf4;
+  border-radius: 10px;
+}
+
+.about-process-grid span {
+  display: block;
+  color: #8c9db6;
+  font-size: 10px;
+  font-weight: 800;
+  margin-bottom: 13px;
+}
+
+.about-process-grid svg {
+  color: #6795ce;
+  margin-bottom: 12px;
+}
+
+.about-process-grid h4 {
+  font-size: 12px;
+  margin: 0 0 7px;
+}
+
+.about-process-grid p {
+  color: #8291a8;
+  font-size: 10px;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.about-limitations-card {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.about-limitation-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+
+.about-limitation-item svg {
+  flex-shrink: 0;
+  color: #d69a51;
+  margin-top: 1px;
+}
+
+.about-limitation-item p {
+  font-size: 11px;
+  line-height: 1.6;
+  color: #70839d;
+  margin: 0;
+}
+
+.about-footer {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  background: #edf4fc;
+  border: 1px solid #e0eaf5;
+  border-radius: 8px;
+  padding: 15px;
+  color: #6583a7;
+}
+
+.about-footer svg {
+  flex-shrink: 0;
+}
+
+.about-footer p {
+  font-size: 10px;
+  line-height: 1.7;
+  margin: 0;
+}
+
+@media (max-width: 1000px) {
+  .about-process-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .about-models-page {
+    padding: 16px;
+  }
+
+  .about-model-grid,
+  .about-tech-grid,
+  .about-module-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .about-overview-meta {
+    grid-template-columns: 1fr;
+  }
+
+  .about-process-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .about-model-details div {
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .about-model-details strong {
+    text-align: left;
+  }
+}

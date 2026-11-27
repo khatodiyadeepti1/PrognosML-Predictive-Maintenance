@@ -22,6 +22,7 @@ app.add_middleware(
 app.include_router(rul_router)
 app.include_router(failure_risk_router)
 app.include_router(advanced_router)
+
 # Homepage API
 @app.get("/")
 def home():

@@ -336,3 +336,21 @@ for subset in SUBSETS:
     print("\nHIGH-RISK PERFORMANCE")
     print(f"Precision: {high_precision:.4f}")
     print(f"Recall   : {high_recall:.4f}")
+
+    # --------------------------------------
+    # SAVE DATASET-SPECIFIC MODEL
+    # --------------------------------------
+
+    model_path = MODEL_DIR / f"failure_risk_classifier_{subset}.pkl"
+
+    joblib.dump(
+        {
+            "model": model,
+            "features": feature_columns,
+            "classes": model.classes_,
+            "dataset": subset
+        },
+        model_path
+    )
+
+    print(f"\nModel saved: {model_path.name}")

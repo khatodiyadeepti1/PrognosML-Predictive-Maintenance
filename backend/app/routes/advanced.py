@@ -40,15 +40,46 @@ def anomaly(dataset: str):
         raise HTTPException(status_code=400, detail=str(error))
 
 
-# ==================================================
-# FAULT DIAGNOSIS
-# ==================================================
+# ============================================================
+# INTELLIGENT FAULT DIAGNOSIS API
+# ============================================================
 
 @router.get("/fault-diagnosis")
-def fault_diagnosis(filename: str):
+def fault_diagnosis(
+    dataset: str = "cwru",
+    filename: str = None,
+    engine_id: int = None,
+    channel: int = None
+):
 
     try:
-        return predict_fault_diagnosis(filename)
 
-    except Exception as error:
-        raise HTTPException(status_code=400, detail=str(error))
+        result = predict_fault_diagnosis(
+            dataset=dataset,
+            filename=filename,
+            engine_id=engine_id,
+            channel=channel
+        )
+
+        return result
+
+    except ValueError as e:
+
+        raise HTTPException(
+            status_code=400,
+            detail=str(e)
+        )
+
+    except FileNotFoundError as e:
+
+        raise HTTPException(
+            status_code=404,
+            detail=str(e)
+        )
+
+    except Exception as e:
+
+        raise HTTPException(
+            status_code=500,
+            detail=str(e)
+        )

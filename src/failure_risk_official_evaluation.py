@@ -43,18 +43,7 @@ def assign_risk(rul):
 
 # --------------------------------------------------
 # LOAD SAVED MODEL
-# --------------------------------------------------
-
-print("Loading Failure Risk model...")
-
-saved = joblib.load(MODEL_PATH)
-
-model = saved["model"]
-features = saved["features"]
-
-print("Model:", type(model).__name__)
-print("Features:", len(features))
-
+# -------------------------------------------------
 
 # --------------------------------------------------
 # EVALUATE ALL FOUR DATASETS
@@ -68,6 +57,21 @@ for fd in ["FD001", "FD002", "FD003", "FD004"]:
     print(f"\n{'='*45}")
     print(f"OFFICIAL EVALUATION: {fd}")
     print("="*45)
+
+        # Load dataset-specific model
+    MODEL_PATH = ROOT / "models" / f"failure_risk_classifier_{fd}.pkl"
+
+    print(f"\nLoading model: {MODEL_PATH.name}")
+
+    saved = joblib.load(MODEL_PATH)
+
+    model = saved["model"]
+    features = saved["features"]
+
+    print("Model:", type(model).__name__)
+    print("Model dataset:", saved.get("dataset"))
+    print("Number of features:", len(features))
+    print("Classes:", saved["classes"])
 
     test_path = DATA_DIR / f"test_{fd}_engineered.csv"
     rul_path = RUL_DIR / f"RUL_{fd}.csv"
